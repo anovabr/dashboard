@@ -358,6 +358,10 @@
   .daycol .dayempty { font-size: 12.5px; color: var(--muted); font-style: italic; padding: 6px 0 8px; }
   .dayhdr { display: flex; align-items: center; gap: 8px; padding: 4px 0 4px;
     font-size: 10.5px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--accent); }
+  .recfold { margin-left: auto; border: 1px solid var(--line, rgba(0,0,0,.15)); background: transparent; cursor: pointer;
+    font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); border-radius: 20px; padding: 1px 8px; }
+  .recfold:hover { color: var(--accent); border-color: var(--accent); }
+  #sec-recur.folded #list-recur { display: none; }
   .dayhdr .dn { font-size: 11px; font-weight: 800; letter-spacing: 0; color: var(--surface);
     background: var(--accent); border-radius: 20px; padding: 1px 7px; }
   .dayhdr em { font-style: normal; font-size: 11px; font-weight: 600; letter-spacing: 0;
@@ -895,7 +899,7 @@
       <div class="daysplit" id="daysplit" title="drag to resize · double-click to reset"></div>
       <div class="daycol tmr" id="col-tmr"><div class="dayhdr tmr">Tomorrow<span class="dn" id="tmrN">0</span></div><ul class="rows" id="list-tmr"></ul></div>
       <div class="daycol mon" id="sec-month" style="display:none"><div class="dayhdr mon">This month<span class="dn" id="monN">0</span></div><ul class="rows" id="list-month"></ul></div>
-      <div class="daycol rec" id="sec-recur" style="display:none"><div class="dayhdr rec">Recurring<span class="dn" id="recN">0</span></div><ul class="rows" id="list-recur"></ul></div>
+      <div class="daycol rec" id="sec-recur" style="display:none"><div class="dayhdr rec">Recurring<span class="dn" id="recN">0</span><button class="recfold" id="recFold" title="fold / unfold Recurring">fold</button></div><ul class="rows" id="list-recur"></ul></div>
     </div>
     <ul class="rows" id="list-week"></ul>
     <div class="addrow" data-add="week">+ add task</div>
@@ -2868,6 +2872,9 @@ MAINTENANCE RULES (any Claude session updating this artifact later):
     el('sec-recur').style.display = recur.length ? '' : 'none';
     el('recN').textContent = recur.filter(function (t) { return repeatDueToday(t) && !repeatDone(t); }).length;
     el('list-recur').innerHTML = recur.map(function (t) { return rowHtml(t, { secMark: true }); }).join('');
+    var recFolded = !!(S.folded && S.folded.recur);
+    el('sec-recur').classList.toggle('folded', recFolded);
+    el('recFold').textContent = recFolded ? 'unfold' : 'fold';
 
     el('daycols').style.display = (tdy.length || tmr.length || mon.length || recur.length) ? '' : 'none';
     applyDaySplit();
@@ -4189,6 +4196,12 @@ MAINTENANCE RULES (any Claude session updating this artifact later):
     var inMenu = !!(e.target.closest && e.target.closest('.actmenu'));
     if (!onBox && !inMenu && document.querySelector('.actmenu')) clearPendMenu();
 
+    if (e.target.id === 'recFold') {
+      S.folded = S.folded || {};
+      S.folded.recur = !S.folded.recur;
+      scheduleSave(); renderAll();
+      return;
+    }
     var hh = (e.target.closest('.secdel') || e.target.closest('.secmore') || e.target.closest('.notebtn') || e.target.closest('.seccolor') || e.target.closest('.secfold')) ? null : e.target.closest('h2');
     if (hh && hh.parentNode.classList && hh.parentNode.classList.contains('foldable')) {
       var card = hh.parentNode;
