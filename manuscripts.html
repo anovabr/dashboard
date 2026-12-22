@@ -273,6 +273,29 @@
   .bcard .t { font-size: 13.5px; font-weight: 700; line-height: 1.35; }
   .bcard .m { font-size: 11.5px; color: var(--muted); margin-top: 3px; }
 
+  /* ---------- focus ---------- */
+  .focus { display: grid; gap: 18px; }
+  .flane h3 { font-size: 11px; font-weight: 800; letter-spacing: .09em; text-transform: uppercase;
+    color: var(--bh); display: flex; align-items: center; gap: 8px; margin-bottom: 9px; }
+  .flane h3::before { content: ""; width: 9px; height: 9px; border-radius: 3px; background: var(--bh); }
+  .flane h3 .n { font-size: 11px; font-weight: 800; color: var(--surface); background: var(--bh); border-radius: 20px; padding: 1px 7px; }
+  .flane h3 .hint { font-weight: 600; text-transform: none; letter-spacing: 0; color: var(--muted); font-size: 11.5px; }
+  .fgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 10px; }
+  .fcard { border: 1px solid var(--border); border-left: 3px solid var(--bh); border-radius: 9px;
+    padding: 9px 11px; cursor: pointer; background: var(--surface); }
+  .fcard:hover { background: var(--bg-focus); }
+  .fcard .t { font-size: 13.5px; font-weight: 700; line-height: 1.35; }
+  .fcard .m { font-size: 11.5px; color: var(--muted); margin-top: 4px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .fcard .nx { font-size: 12.5px; margin-top: 6px; }
+  .fcard .nx i { font-style: normal; font-weight: 800; font-size: 10.5px; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); margin-right: 5px; }
+  .fcard .nx.missing { color: var(--hard); font-size: 11.5px; }
+  .fcard .fp { display: block; margin-top: 6px; font-family: ui-monospace, Consolas, monospace; font-size: 10.5px; color: var(--muted);
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .fcard .fp:hover { color: var(--accent); }
+  .fcard .dueb { font-size: 10.5px; font-weight: 800; color: var(--accent); border: 1px solid var(--accent); border-radius: 4px; padding: 0 5px; }
+  .fcard .dueb.soon { color: var(--h-river); border-color: var(--h-river); }
+  .fcard .dueb.over { color: var(--hard); border-color: var(--hard); }
+
   /* ---------- modal ---------- */
   .scrim { position: fixed; inset: 0; background: rgba(10,14,20,.45); z-index: 100; display: none; }
   .scrim.on { display: block; }
@@ -560,6 +583,7 @@
 
   <div class="toolbar">
     <div class="seg">
+      <button data-view="focus" id="vFocus" title="what to do next, by stage">Focus</button>
       <button data-view="table" id="vTable">Table</button>
       <button data-view="board" id="vBoard">Board</button>
     </div>
@@ -624,6 +648,14 @@
       <button class="btn ghost" id="f-newstatus" title="create a status" style="padding:6px 10px">+</button></div>
     </div>
     <div class="fld"><label>Next deadline</label><input id="f-due" type="date"></div>
+  </div>
+  <div class="frow">
+    <div class="fld"><label>Next step</label><input id="f-next" spellcheck="false" placeholder="the one thing that moves this paper"></div>
+    <div class="fld"><label>Waiting on</label><input id="f-waiting" list="waitlist" spellcheck="false" placeholder="me, co-authors, journal, a name"></div>
+  </div>
+  <datalist id="waitlist"><option value="me"><option value="co-authors"><option value="journal"><option value="editor"></datalist>
+  <div class="frow one">
+    <div class="fld"><label>Folder</label><input id="f-folder" spellcheck="false" placeholder="Dropbox folder of the working files"></div>
   </div>
   <div class="frow one">
     <div class="fld"><label id="attLabel">Submission — where you sent it, and when</label>
@@ -700,6 +732,7 @@
     { k: 'idea', hue: 'others', active: true },
     { k: 'writing', hue: 'writing', active: true },
     { k: 'internal review', hue: 'plum', active: true },
+    { k: 'to submit', hue: 'sand', active: true },
     { k: 'submitted', hue: 'ocean', active: true },
     { k: 'resubmitted', hue: 'indigo', active: true },
     { k: 'under review', hue: 'river', active: true },
@@ -1012,7 +1045,7 @@
     if (F.journal && journalOf(p) !== F.journal) return false;
     if (F.year && (submittedOf(p) || '').slice(0, 4) !== F.year) return false;
     if (!q) return true;
-    var hay = [p.title, journalOf(p), p.authors, p.project, p.status, p.type, p.notes, p.doi, p.preprint, p.msid,
+    var hay = [p.title, journalOf(p), p.authors, p.project, p.status, p.type, p.notes, p.doi, p.preprint, p.msid, p.next, p.waiting, p.folder,
       attemptsOf(p).map(function (a) { return a.journal + ' ' + a.msid + ' ' + a.decision; }).join(' '),
       updatesOf(p).map(function (u) { return u.t; }).join(' ')].join(' ').toLowerCase();
     return hay.indexOf(q) !== -1;
@@ -1097,16 +1130,17 @@
     healOverlays();
     el('metaline').textContent = new Date().toLocaleDateString('en-US',
       { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
-    el('vTable').classList.toggle('on', M.view !== 'board');
+    el('vTable').classList.toggle('on', M.view !== 'board' && M.view !== 'focus');
     el('vBoard').classList.toggle('on', M.view === 'board');
+    el('vFocus').classList.toggle('on', M.view === 'focus');
     el('lateBtn').classList.toggle('on', !!M.delayedOnly);
     el('groupSel').value = M.group || '';
     el('lateSel').value = String(M.delayDays || 45);
-    el('hint').style.display = M.view === 'board' ? 'none' : '';
+    el('hint').style.display = (M.view === 'board' || M.view === 'focus') ? 'none' : '';
     renderStats();
     renderLists();
     renderFilters();
-    if (M.view === 'board') renderBoard(); else renderTable();
+    if (M.view === 'board') renderBoard(); else if (M.view === 'focus') renderFocus(); else renderTable();
     renderSyncPill();
     syncStickyOffset();
   }
@@ -1380,6 +1414,54 @@
     el('main').innerHTML = html;
   }
 
+  // ---------- focus: one lane per stage, each card says what moves it ----------
+  var LANES = [
+    { name: 'Revise', hint: 'decision in, the ball is with you', hue: 'clay', keys: ['major revision', 'minor revision'] },
+    { name: 'Submit next', hint: 'written, waiting for co-authors or the upload', hue: 'sand', keys: ['to submit', 'internal review'] },
+    { name: 'Writing', hint: 'in development', hue: 'writing', keys: ['writing', 'in preparation', 'idea'] },
+    { name: 'With journals', hint: 'nothing to do until a decision', hue: 'ocean', keys: ['submitted', 'resubmitted', 'under review'] },
+    { name: 'On hold', hint: '', hue: 'others', keys: ['on hold'] }
+  ];
+  function focusCard(p, lane) {
+    var dd = dueDays(p), d = daysSince(lastUpdateOf(p));
+    var waitingLane = lane.name === 'With journals' || lane.name === 'On hold';
+    return '<div class="fcard" data-id="' + p.id + '" style="--bh:var(--h-' + statusMeta(p.status).hue + ')">' +
+      '<div class="t">' + esc(p.title || '(untitled)') + '</div>' +
+      '<div class="m">' +
+        (p.project ? '<span class="pill proj" style="background:var(--h-' + projHue(p.project) + ')">' + esc(p.project) + '</span>' : '') +
+        statusPill(p) +
+        '<span>' + esc(journalOf(p) || 'no journal yet') + '</span>' +
+        (dd != null ? '<span class="dueb' + (dd < 0 ? ' over' : (dd <= 7 ? ' soon' : '')) + '">' + (dd < 0 ? 'overdue ' + (-dd) + 'd' : 'due ' + dd + 'd') + '</span>' : '') +
+        (d != null ? '<span>' + d + 'd since last update</span>' : '') +
+      '</div>' +
+      (p.next ? '<div class="nx"><i>Next</i>' + esc(p.next) + '</div>'
+        : (waitingLane ? '' : '<div class="nx missing">no next step set</div>')) +
+      (p.waiting ? '<div class="nx"><i>Waiting on</i>' + esc(p.waiting) + '</div>' : '') +
+      (p.folder ? '<span class="fp" data-copy="' + esc(p.folder) + '" title="click to copy the folder path">' + esc(p.folder) + '</span>' : '') +
+      '</div>';
+  }
+  function renderFocus() {
+    var list = live().filter(match), used = {};
+    var html = '<div class="focus">' + LANES.map(function (lane) {
+      var items = list.filter(function (p) { return lane.keys.indexOf(statusMeta(p.status).k) !== -1; });
+      items.forEach(function (p) { used[p.id] = 1; });
+      items.sort(function (a, b) {
+        var da = dueDays(a), db = dueDays(b);
+        if (da != null || db != null) return (da == null ? 1e6 : da) - (db == null ? 1e6 : db);
+        return (lastUpdateOf(a) || '') < (lastUpdateOf(b) || '') ? 1 : -1;
+      });
+      if (!items.length) return '';
+      return '<div class="flane" style="--bh:var(--h-' + lane.hue + ')"><h3>' + esc(lane.name) +
+        '<span class="n">' + items.length + '</span><span class="hint">' + esc(lane.hint) + '</span></h3>' +
+        '<div class="fgrid">' + items.map(function (p) { return focusCard(p, lane); }).join('') + '</div></div>';
+    }).join('');
+    var other = list.filter(function (p) { return !used[p.id] && isActive(p); });
+    if (other.length) html += '<div class="flane" style="--bh:var(--h-others)"><h3>Other active<span class="n">' + other.length +
+      '</span></h3><div class="fgrid">' + other.map(function (p) { return focusCard(p, { name: 'Other' }); }).join('') + '</div></div>';
+    html += '</div>';
+    el('main').innerHTML = list.length ? html : '<div class="empty">Nothing matches this filter.</div>';
+  }
+
   // ---------- modal ----------
   var editing = null, draftUpdates = [], draftAtt = [];
   function openModal(p) {
@@ -1410,6 +1492,9 @@
     el('f-due').value = p ? ymd(p.due) : '';
     el('f-published').value = p ? ymd(p.published) : '';
     el('f-notes').value = p ? (p.notes || '') : '';
+    el('f-next').value = p ? (p.next || '') : '';
+    el('f-waiting').value = p ? (p.waiting || '') : '';
+    el('f-folder').value = p ? (p.folder || '') : '';
     showResub(false);
     paintAttempts();
     var sel = el('f-status');
@@ -1547,6 +1632,9 @@
     p.authors = el('f-authors').value.trim();
     p.status = el('f-status').value;
     p.notes = el('f-notes').value;
+    p.next = el('f-next').value.trim();
+    p.waiting = el('f-waiting').value.trim();
+    p.folder = el('f-folder').value.trim();
     p.doi = el('f-doi').value.trim();
     p.preprint = el('f-preprint').value.trim();
     p.due = ymd(el('f-due').value);
@@ -1621,11 +1709,11 @@
   }
   function doExportCsv() {
     var head = ['title', 'type', 'project', 'journal', 'status', 'submitted', 'lastUpdate', 'due', 'authors',
-      'doi', 'preprint', 'url', 'msid', 'attempts', 'rejections', 'notes'];
+      'doi', 'preprint', 'url', 'msid', 'attempts', 'rejections', 'next', 'waiting', 'folder', 'notes'];
     var rows = live().map(function (p) {
       return [p.title, p.type, p.project, journalOf(p), statusMeta(p.status).k, submittedOf(p), lastUpdateOf(p),
         ymd(p.due), p.authors, p.doi, p.preprint, p.url, p.msid, attemptsOf(p).length, rejectionCount(p),
-        String(p.notes || '').replace(/\r?\n/g, ' / ')].map(csvCell).join(',');
+        p.next, p.waiting, p.folder, String(p.notes || '').replace(/\r?\n/g, ' / ')].map(csvCell).join(',');
     });
     download(head.join(',') + '\n' + rows.join('\n'), 'manuscripts-' + new Date().toISOString().slice(0, 10) + '.csv', 'text/csv');
     toast('CSV exported');
@@ -2490,6 +2578,15 @@
     }
     if (t.closest('tr.detail')) return;
     if (textWasSelected()) return;                 // you were highlighting, not clicking
+    var cp = t.closest('[data-copy]');
+    if (cp) {
+      var txt = cp.dataset.copy;
+      try { navigator.clipboard.writeText(txt).then(function () { toast('Folder path copied'); }, function () { toast(txt); }); }
+      catch (err) { toast(txt); }
+      return;
+    }
+    var fcd = t.closest('.fcard[data-id]');
+    if (fcd) { var pf = paperOrWarn(fcd.dataset.id); if (pf) openModal(pf); return; }
     var bc = t.closest('.bcard[data-id]');
     if (bc) { var pb = paperOrWarn(bc.dataset.id); if (pb) openModal(pb); return; }
     var row = t.closest('tr[data-id]');

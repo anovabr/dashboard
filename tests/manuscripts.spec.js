@@ -798,3 +798,38 @@ test.describe('phone layout', () => {
     await expect(page.locator('#f-title')).toHaveValue('A paper about things');
   });
 });
+
+test.describe('focus view', () => {
+  test('lanes group papers by stage and show the next step', async ({ page }) => {
+    await openMs(page, { papers: [
+      paper({ id: 'a', title: 'Revise me', status: 'minor revision', due: '2027-01-16', next: 'add 4-factor models' }),
+      paper({ id: 'b', title: 'Send me', status: 'to submit', folder: 'C:\\x\\y' }),
+      paper({ id: 'c', title: 'Draft me', status: 'writing', waiting: 'Jon' }),
+      paper({ id: 'd', title: 'Wait for me', status: 'under review' }),
+    ] });
+    await page.locator('#vFocus').click();
+    const lanes = page.locator('.flane h3');
+    await expect(lanes).toHaveCount(4);
+    await expect(lanes.nth(0)).toContainText('Revise');
+    await expect(page.locator('.flane').nth(0)).toContainText('add 4-factor models');
+    await expect(page.locator('.flane').nth(1)).toContainText('Send me');
+    await expect(page.locator('.flane').nth(1)).toContainText('no next step set');
+    await expect(page.locator('.flane').nth(2)).toContainText('Jon');
+    await expect(page.locator('.flane').nth(3)).toContainText('Wait for me');
+  });
+
+  test('next step, waiting on and folder save from the editor', async ({ page }) => {
+    await openMs(page, { papers: [paper({ status: 'writing' })] });
+    await page.locator('#vFocus').click();
+    await page.locator('.fcard[data-id="p1"] .t').click();
+    await page.locator('#f-next').fill('circulate to co-authors');
+    await page.locator('#f-waiting').fill('me');
+    await page.locator('#f-folder').fill('/Dropbox/x');
+    await page.locator('#mSave').click();
+    const p = await page.evaluate(() => window.__ms.state().papers[0]);
+    expect(p.next).toBe('circulate to co-authors');
+    expect(p.waiting).toBe('me');
+    expect(p.folder).toBe('/Dropbox/x');
+    await expect(page.locator('.fcard[data-id="p1"]')).toContainText('circulate to co-authors');
+  });
+});
