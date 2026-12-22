@@ -833,3 +833,20 @@ test.describe('focus view', () => {
     await expect(page.locator('.fcard[data-id="p1"]')).toContainText('circulate to co-authors');
   });
 });
+
+test.describe('check updates', () => {
+  test('lists papers with a journal, with Gmail and portal links', async ({ page }) => {
+    await openMs(page, { papers: [
+      paper({ id: 'a', status: 'under review', attempts: [{ id: 'x', journal: 'J One', submitted: '2026-11-01', msid: 'JONE-26-0001.R1', decision: '', decisionDate: '' }], portal: 'https://mc.manuscriptcentral.com/jone' }),
+      paper({ id: 'b', title: 'Second paper: sub', status: 'minor revision' }),
+      paper({ id: 'c', title: 'Draft', status: 'writing' }),
+    ] });
+    await page.locator('#checkBtn').click();
+    const rows = page.locator('#audit .irep tbody tr');
+    await expect(rows).toHaveCount(2);
+    await expect(page.locator('#audit')).toContainText('JONE-26-0001.R1');
+    const mail = await page.locator('#chkMail').getAttribute('href');
+    expect(decodeURIComponent(mail)).toContain('"JONE-26-0001" OR "Second paper"');
+    await expect(page.locator('#audit a[href="https://mc.manuscriptcentral.com/jone"]')).toHaveCount(1);
+  });
+});

@@ -611,6 +611,7 @@
     <span class="chip" id="rebuildBtn" title="turn the notes of every paper without a history into dated timeline entries">rebuild history</span>
     <span class="chip warn" id="conflictBtn" style="display:none" title="papers edited on two devices at once">conflicts</span>
     <span class="chip" id="reportBtn" style="display:none" title="what the last import mapped">import report</span>
+    <span class="chip" id="checkBtn" title="one-click check of every paper that is with a journal: Gmail and the submission portals">↻ check updates</span>
     <span class="chip" id="statsBtn" title="acceptance rate, time to decision, submissions per year">stats</span>
     <span class="chip" id="cvBtn" title="printable publication list">CV list</span>
     <span class="chip" id="trashBtn" title="deleted papers">trash</span>
@@ -656,6 +657,9 @@
   <datalist id="waitlist"><option value="me"><option value="co-authors"><option value="journal"><option value="editor"></datalist>
   <div class="frow one">
     <div class="fld"><label>Folder</label><input id="f-folder" spellcheck="false" placeholder="Dropbox folder of the working files"></div>
+  </div>
+  <div class="frow one">
+    <div class="fld"><label>Submission portal</label><input id="f-portal" spellcheck="false" placeholder="https://mc.manuscriptcentral.com/... or https://www.editorialmanager.com/..."></div>
   </div>
   <div class="frow one">
     <div class="fld"><label id="attLabel">Submission — where you sent it, and when</label>
@@ -1495,6 +1499,7 @@
     el('f-next').value = p ? (p.next || '') : '';
     el('f-waiting').value = p ? (p.waiting || '') : '';
     el('f-folder').value = p ? (p.folder || '') : '';
+    el('f-portal').value = p ? (p.portal || '') : '';
     showResub(false);
     paintAttempts();
     var sel = el('f-status');
@@ -1635,6 +1640,7 @@
     p.next = el('f-next').value.trim();
     p.waiting = el('f-waiting').value.trim();
     p.folder = el('f-folder').value.trim();
+    p.portal = el('f-portal').value.trim();
     p.doi = el('f-doi').value.trim();
     p.preprint = el('f-preprint').value.trim();
     p.due = ymd(el('f-due').value);
@@ -2063,6 +2069,45 @@
         : '<div class="aok">The trash is empty.</div><div class="mfoot"><button class="btn" id="aClose" style="margin-left:auto">Close</button></div>');
     openPanel(html);
   }
+  // ---------- check updates: Gmail and the portals, one click ----------
+  var WITH_JOURNAL = ['submitted', 'resubmitted', 'under review', 'major revision', 'minor revision'];
+  function msidOf(p) { var a = currentAttempt(p); return String((a && a.msid) || p.msid || '').trim(); }
+  function gmailSearch(q) { return 'https://mail.google.com/mail/u/0/#search/' + encodeURIComponent(q); }
+  function paperQuery(p) {
+    var id = msidOf(p).replace(/\.R\d+$/i, '');
+    return id ? '"' + id + '"' : '"' + String(p.title || '').split(/[:?.]/)[0].trim() + '"';
+  }
+  function checkPapers() {
+    return live().filter(function (p) { return WITH_JOURNAL.indexOf(statusMeta(p.status).k) !== -1; })
+      .sort(function (a, b) { return (journalOf(a) || '').localeCompare(journalOf(b) || ''); });
+  }
+  function allMailUrl(list, days) {
+    return gmailSearch('(' + list.map(paperQuery).join(' OR ') + ') newer_than:' + days + 'd');
+  }
+  function showCheck() {
+    var list = checkPapers(), portals = {};
+    list.forEach(function (p) { if (p.portal) portals[p.portal] = 1; });
+    var since = M.checkedAt ? daysSince(M.checkedAt.slice(0, 10)) : null;
+    var days = Math.max(2, Math.min(60, (since == null ? 14 : since + 1)));
+    var html = '<h2>Check updates</h2>' +
+      '<div class="asum">' + list.length + ' papers with a journal.' +
+        (M.checkedAt ? ' Last check: ' + esc(M.checkedAt.slice(0, 10)) + '.' : '') +
+        ' Every portal emails each status change, so the Gmail search shows them all in one place.</div>' +
+      '<div class="mfoot" style="margin:10px 0 12px;justify-content:flex-start;gap:8px">' +
+        '<a class="btn" id="chkMail" href="' + esc(allMailUrl(list, days)) + '" target="_blank" rel="noopener">Gmail: all papers, last ' + days + ' days ↗</a>' +
+        '<button class="btn ghost" id="chkPortals">Open ' + Object.keys(portals).length + ' portals</button>' +
+      '</div>' +
+      '<table class="irep"><thead><tr><th>Journal</th><th>ID</th><th>Status</th><th>Since update</th><th></th></tr></thead><tbody>' +
+      list.map(function (p) {
+        var d = daysSince(lastUpdateOf(p));
+        return '<tr><td title="' + esc(p.title) + '">' + esc(journalOf(p) || '—') + '</td><td>' + esc(msidOf(p) || '—') + '</td>' +
+          '<td>' + esc(statusMeta(p.status).k) + '</td><td>' + (d == null ? '—' : d + 'd') + '</td>' +
+          '<td style="white-space:nowrap"><a href="' + esc(gmailSearch(paperQuery(p))) + '" target="_blank" rel="noopener">email ↗</a>' +
+          (p.portal ? ' · <a href="' + esc(safeUrl(p.portal)) + '" target="_blank" rel="noopener">portal ↗</a>' : '') + '</td></tr>';
+      }).join('') + '</tbody></table>' +
+      '<div class="mfoot"><button class="btn" id="aClose" style="margin-left:auto">Close</button></div>';
+    openPanel(html);
+  }
   function openPanel(html) {
     var m = el('audit');
     m.innerHTML = html;
@@ -2319,6 +2364,7 @@
       if (remote.theme) M.theme = remote.theme;
       if (remote.delayDays) M.delayDays = remote.delayDays;
       if (remote.view) M.view = remote.view;
+      if (remote.checkedAt) M.checkedAt = remote.checkedAt;
       if (remote.sort) M.sort = remote.sort;
       if (remote.delayByStatus) M.delayByStatus = remote.delayByStatus;
       M.settingsAt = remote.settingsAt;
@@ -2470,6 +2516,15 @@
         }
         return;
       }
+      if (t.id === 'chkMail') { M.checkedAt = nowIso(); touchSettings(); return; }
+      if (t.id === 'chkPortals') {
+        var urls = {}; checkPapers().forEach(function (p) { if (p.portal) urls[p.portal] = 1; });
+        var opened = 0;
+        Object.keys(urls).forEach(function (u) { var w = window.open(safeUrl(u), '_blank'); if (w) { try { w.opener = null; } catch (er) {} opened++; } });
+        M.checkedAt = nowIso(); touchSettings();
+        toast(opened < Object.keys(urls).length ? 'Allow pop-ups for this site to open every portal' : opened + ' portals opened');
+        return;
+      }
       if (t.id === 'iApply') { applyImport(); }
       else if (t.id === 'iCancel') { pendingImport = null; el('audit').classList.remove('on'); el('scrim').classList.remove('on'); toast('Import cancelled — nothing changed'); }
       else if (t.id === 'aClose') { el('audit').classList.remove('on'); el('scrim').classList.remove('on'); }
@@ -2546,6 +2601,7 @@
     if (t.id === 'statsBtn') { showStats(); return; }
     if (t.id === 'cvBtn') { showCv(); return; }
     if (t.id === 'trashBtn') { showTrash(); return; }
+    if (t.id === 'checkBtn') { showCheck(); return; }
     if (t.id === 'unstick') { forceReset(); return; }
     if (t.id === 'moreChips') { document.body.classList.toggle('chipsopen'); syncStickyOffset(); return; }
     var vb = t.closest('[data-view]');
